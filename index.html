@@ -1,0 +1,743 @@
+<!DOCTYPE html>
+<html lang="fi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Morse-avustaja Pro (Täysi versio)</title>
+    <style>
+        :root {
+            --bg-color: #121212;
+            --surface-color: #1e1e1e;
+            --pcb-bg: #161817;
+            --gold: #d4af37;
+            --gold-dim: #6e5c23;
+            --active-color: #00ffcc;
+            --primary-color: #bb86fc;
+            --secondary-color: #03dac6;
+            --text-color: #e0e0e0;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            margin: 0;
+            padding: 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+            user-select: none;
+        }
+
+        h2 {
+            font-size: 1.05rem;
+            margin: 0 0 10px 0;
+            color: var(--secondary-color);
+            border-bottom: 1px solid #333;
+            padding-bottom: 4px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .card {
+            background-color: var(--surface-color);
+            border-radius: 12px;
+            padding: 14px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+        }
+
+        /* Piirilevy-morsepuu */
+        .pcb-container {
+            background: var(--pcb-bg);
+            border: 3px solid var(--gold);
+            border-radius: 12px;
+            padding: 6px;
+            margin-bottom: 10px;
+            box-shadow: inset 0 0 15px rgba(0,0,0,0.8);
+        }
+
+        svg {
+            display: block;
+            width: 100%;
+            height: auto;
+            max-height: 440px;
+        }
+
+        .pcb-line {
+            stroke: var(--gold-dim);
+            stroke-width: 2;
+            fill: none;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+            transition: stroke 0.15s;
+        }
+
+        .pcb-line.active {
+            stroke: var(--active-color);
+            stroke-width: 3.5;
+            filter: drop-shadow(0 0 4px var(--active-color));
+        }
+
+        .pcb-node {
+            cursor: pointer;
+        }
+
+        .pcb-shape {
+            fill: var(--pcb-bg);
+            stroke: var(--gold);
+            stroke-width: 2;
+            transition: all 0.15s;
+        }
+
+        .pcb-node.visited .pcb-shape {
+            fill: #244740;
+            stroke: var(--active-color);
+        }
+
+        .pcb-node.active .pcb-shape {
+            fill: var(--active-color);
+            stroke: #fff;
+            filter: drop-shadow(0 0 6px var(--active-color));
+        }
+
+        .pcb-text {
+            fill: var(--gold);
+            font-family: monospace;
+            font-size: 13px;
+            font-weight: bold;
+            text-anchor: middle;
+            dominant-baseline: central;
+            transition: all 0.15s;
+        }
+
+        .pcb-text.num {
+            fill: #a8c7fa;
+            font-size: 11.5px;
+        }
+
+        .pcb-node.visited .pcb-text {
+            fill: #fff;
+        }
+
+        .pcb-node.active .pcb-text {
+            fill: var(--active-color);
+            font-size: 16px;
+            filter: drop-shadow(0 0 5px var(--active-color));
+        }
+
+        /* Nykyinen tila */
+        .status-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: #252525;
+            padding: 8px 14px;
+            border-radius: 8px;
+            margin-bottom: 10px;
+        }
+
+        .current-path {
+            font-size: 1.35rem;
+            font-weight: bold;
+            letter-spacing: 3px;
+            color: var(--primary-color);
+        }
+
+        .current-char-preview {
+            font-size: 1.7rem;
+            font-weight: bold;
+            color: var(--active-color);
+        }
+
+        /* Painikkeet */
+        .btn-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 8px;
+        }
+
+        button {
+            background-color: #333;
+            color: white;
+            border: none;
+            border-radius: 8px;
+            padding: 15px 6px;
+            font-size: 0.95rem;
+            font-weight: bold;
+            cursor: pointer;
+            transition: transform 0.05s, background 0.1s;
+            touch-action: manipulation;
+        }
+
+        button:active {
+            transform: scale(0.96);
+            background-color: var(--primary-color);
+            color: #000;
+        }
+
+        .btn-primary { background-color: var(--primary-color); color: #000; }
+        .btn-secondary { background-color: var(--secondary-color); color: #000; }
+        .btn-danger { background-color: #cf6679; color: #000; }
+        .btn-small { padding: 8px 12px; font-size: 0.85rem; }
+
+        textarea, input[type="text"] {
+            width: 100%;
+            box-sizing: border-box;
+            background-color: #2c2c2c;
+            color: #fff;
+            border: 1px solid #444;
+            border-radius: 8px;
+            padding: 10px;
+            font-size: 1.05rem;
+            font-family: monospace;
+            margin-bottom: 10px;
+        }
+
+        .controls-box {
+            background: #252525;
+            padding: 10px;
+            border-radius: 8px;
+            margin-bottom: 10px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .control-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 0.9rem;
+        }
+
+        input[type="range"] { width: 55%; accent-color: var(--secondary-color); }
+        input[type="checkbox"] { width: 20px; height: 20px; accent-color: var(--primary-color); }
+
+        .action-row { display: flex; gap: 8px; justify-content: flex-end; }
+
+        .history-list {
+            max-height: 160px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            margin-bottom: 10px;
+        }
+
+        .history-item {
+            background: #252525;
+            padding: 8px 12px;
+            border-radius: 6px;
+            font-size: 0.9rem;
+            border-left: 4px solid var(--secondary-color);
+        }
+
+        .history-item.sent { border-left-color: var(--primary-color); }
+        .history-meta { font-size: 0.75rem; color: #888; margin-bottom: 2px; }
+
+        #screen-flash {
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: white;
+            opacity: 0;
+            pointer-events: none;
+            z-index: 9999;
+        }
+
+        .manual-torch-btn {
+            width: 100%;
+            padding: 20px;
+            font-size: 1.1rem;
+            background-color: #2c2c2c;
+            border: 2px solid var(--primary-color);
+            margin-top: 8px;
+        }
+        .manual-torch-btn.active { background-color: #fff; color: #000; }
+    </style>
+</head>
+<body>
+
+<div id="screen-flash"></div>
+
+<!-- 1. VASTAANOTTO & TÄYSI PIIRILEVY-MORSEPUU -->
+<div class="card">
+    <h2>
+        <span>1. Morsepuu (Napauta merkkiä)</span>
+        <span style="font-size: 0.72rem; color: var(--gold);">○ Lyhyt | ▭ Pitkä</span>
+    </h2>
+    
+    <div class="pcb-container">
+        <svg id="pcb-svg" viewBox="0 0 360 440"></svg>
+    </div>
+
+    <div class="status-bar">
+        <div>Polku: <span class="current-path" id="morse-path">Alku</span></div>
+        <div>Merkki: <span class="current-char-preview" id="current-char">-</span></div>
+    </div>
+
+    <div class="btn-grid">
+        <button onclick="inputSignal('.')">LYHYT (○)</button>
+        <button onclick="inputSignal('-')">PITKÄ (▭)</button>
+        <button class="btn-secondary" onclick="inputPause()">TAUKO / OK</button>
+    </div>
+    
+    <div style="margin-top: 8px; display: flex; gap: 8px;">
+        <button class="btn-small" style="flex:1;" onclick="inputSpace()">Sanaväli</button>
+        <button class="btn-small btn-danger" onclick="clearCurrentInput()">Kumoa merkki</button>
+    </div>
+</div>
+
+<!-- 2. VASTAANOTETTU VIESTI -->
+<div class="card">
+    <h2>2. Saatu viesti</h2>
+    <textarea id="received-text" rows="2" placeholder="Purettu viesti ilmestyy tähän..."></textarea>
+    <div class="action-row">
+        <button class="btn-small" onclick="copyText('received-text')">Kopioi</button>
+        <button class="btn-small btn-secondary" onclick="saveToHistory('Vastaanotettu', 'received-text')">Tallenna ketjuun</button>
+        <button class="btn-small btn-danger" onclick="document.getElementById('received-text').value=''">Tyhjennä</button>
+    </div>
+</div>
+
+<!-- 3. LÄHETYS -->
+<div class="card">
+    <h2>3. Lähetys (Valo & Ääni)</h2>
+    <div class="controls-box">
+        <div class="control-row">
+            <label for="wpm-slider">Nopeus: <strong id="wpm-val" style="color:var(--secondary-color)">8 WPM</strong></label>
+            <input type="range" id="wpm-slider" min="3" max="25" value="8" oninput="updateWPM(this.value)">
+        </div>
+        <div class="control-row">
+            <label for="sound-toggle">Äänimerkki (600 Hz piippaus)</label>
+            <input type="checkbox" id="sound-toggle" checked>
+        </div>
+        <div class="control-row">
+            <label for="flash-toggle">Taskulamppu / Näytön välähdys</label>
+            <input type="checkbox" id="flash-toggle" checked>
+        </div>
+    </div>
+
+    <input type="text" id="send-text" placeholder="Kirjoita lähetettävä viesti...">
+    <div class="action-row">
+        <button class="btn-primary" style="width: 100%;" id="btn-send-auto" onclick="sendAutoMorse()">Lähetä viesti</button>
+    </div>
+    
+    <button class="manual-torch-btn" id="btn-manual-torch" 
+            onpointerdown="manualSignalOn()" 
+            onpointerup="manualSignalOff()" 
+            onpointerleave="manualSignalOff()">
+        PIDÄ POHJASSA (Manuaalinen lähetys)
+    </button>
+    <div id="torch-status" style="font-size: 0.75rem; color: #aaa; margin-top: 6px; text-align: center;"></div>
+</div>
+
+<!-- 4. VIESTIKETJU -->
+<div class="card">
+    <h2>4. Viestiketju</h2>
+    <div class="history-list" id="history-list"></div>
+    <div class="action-row">
+        <button class="btn-small" onclick="copyFullHistory()">Kopioi koko ketju</button>
+        <button class="btn-small btn-danger" onclick="clearHistory()">Tyhjennä</button>
+    </div>
+</div>
+
+<script>
+    const MORSE_TO_CHAR = {
+        ".-": "A", "-...": "B", "-.-.": "C", "-..": "D", ".": "E",
+        "..-.": "F", "--.": "G", "....": "H", "..": "I", ".---": "J",
+        "-.-": "K", ".-..": "L", "--": "M", "-.": "N", "---": "O",
+        ".--.": "P", "--.-": "Q", ".-.": "R", "...": "S", "-": "T",
+        "..-": "U", "...-": "V", ".--": "W", "-..-": "X", "-.--": "Y",
+        "--..": "Z", ".--.-": "Å", ".-.-": "Ä", "---.": "Ö",
+        "-----": "0", ".----": "1", "..---": "2", "...--": "3", "....-": "4",
+        ".....": "5", "-....": "6", "--...": "7", "---..": "8", "----.": "9",
+        ".-.-.-": ".", "--..--": ",", "..--..": "?", "-.-.--": "!"
+    };
+
+    const CHAR_TO_MORSE = Object.fromEntries(
+        Object.entries(MORSE_TO_CHAR).map(([k, v]) => [v, k])
+    );
+
+    const PCB_NODES = [
+        // Oikea haara (Lyhyet aluksi)
+        { seq: ".",     char: "E", x: 205, y: 45,  lx: 205, ly: 27,  px: 180, py: 45 },
+        { seq: "..",    char: "I", x: 240, y: 55,  lx: 240, ly: 37,  px: 205, py: 45 },
+        { seq: "...",   char: "S", x: 275, y: 65,  lx: 275, ly: 47,  px: 240, py: 55 },
+        { seq: "....",  char: "H", x: 310, y: 75,  lx: 310, ly: 57,  px: 275, py: 65 },
+        { seq: ".....", char: "5", x: 342, y: 85,  lx: 342, ly: 67,  px: 310, py: 75, isNum: true },
+        { seq: "....-", char: "4", x: 310, y: 112, lx: 332, ly: 112, px: 310, py: 75, isNum: true },
+
+        { seq: "...-",  char: "V", x: 270, y: 115, lx: 252, ly: 115, px: 275, py: 65 },
+        { seq: "...--", char: "3", x: 270, y: 150, lx: 290, ly: 150, px: 270, py: 115, isNum: true },
+
+        { seq: "..-",   char: "U", x: 232, y: 110, lx: 215, ly: 110, px: 240, py: 55 },
+        { seq: "..-.",  char: "F", x: 222, y: 152, lx: 205, ly: 152, px: 232, py: 110 },
+        { seq: "..---", char: "2", x: 242, y: 185, lx: 262, ly: 185, px: 232, py: 110, isNum: true },
+
+        // Oikealta alas kääntyvä haara
+        { seq: ".-",    char: "A", x: 195, y: 205, lx: 178, ly: 205, px: 205, py: 45 },
+        { seq: ".-.",   char: "R", x: 235, y: 215, lx: 235, ly: 197, px: 195, py: 205 },
+        { seq: ".-..",  char: "L", x: 275, y: 225, lx: 295, ly: 225, px: 235, py: 215 },
+        { seq: ".-.-",  char: "Ä", x: 245, y: 252, lx: 267, ly: 252, px: 235, py: 215 },
+
+        { seq: ".--",   char: "W", x: 195, y: 295, lx: 178, ly: 295, px: 195, py: 205 },
+        { seq: ".--.",  char: "P", x: 235, y: 305, lx: 255, ly: 305, px: 195, py: 295 },
+        { seq: ".--.-", char: "Å", x: 235, y: 338, lx: 255, ly: 338, px: 235, py: 305 },
+
+        { seq: ".---",  char: "J", x: 195, y: 365, lx: 178, ly: 365, px: 195, py: 295 },
+        { seq: ".----", char: "1", x: 235, y: 375, lx: 255, ly: 375, px: 195, py: 365, isNum: true },
+
+        // Vasen haara (Pitkät aluksi)
+        { seq: "-",     char: "T", x: 155, y: 40,  lx: 155, ly: 22,  px: 180, py: 45 },
+        { seq: "--",    char: "M", x: 118, y: 32,  lx: 118, ly: 14,  px: 155, py: 40 },
+        { seq: "---",   char: "O", x: 80,  y: 25,  lx: 80,  ly: 9,   px: 118, py: 32 },
+        { seq: "---.",  char: "Ö", x: 42,  y: 25,  lx: 22,  ly: 25,  px: 80,  py: 25 },
+        { seq: "----.", char: "9", x: 52,  y: 55,  lx: 32,  ly: 55,  px: 80,  py: 25, isNum: true },
+        { seq: "-----", char: "0", x: 88,  y: 55,  lx: 106, ly: 55,  px: 80,  py: 25, isNum: true },
+
+        { seq: "--.",   char: "G", x: 118, y: 92,  lx: 136, ly: 92,  px: 118, py: 32 },
+        { seq: "--.-",  char: "Q", x: 75,  y: 92,  lx: 53,  ly: 92,  px: 118, py: 92 },
+        { seq: "--..",  char: "Z", x: 110, y: 132, lx: 128, ly: 132, px: 118, py: 92 },
+        { seq: "--...", char: "7", x: 68,  y: 132, lx: 48,  ly: 132, px: 110, py: 132, isNum: true },
+        { seq: "---..", char: "8", x: 92,  y: 162, lx: 72,  ly: 162, px: 80,  py: 25, isNum: true },
+
+        // Vasemmalta alas kääntyvä haara
+        { seq: "-.",    char: "N", x: 150, y: 195, lx: 167, ly: 195, px: 155, py: 40 },
+        { seq: "-.-",   char: "K", x: 110, y: 205, lx: 110, ly: 187, px: 150, py: 195 },
+        { seq: "-.--",  char: "Y", x: 68,  y: 205, lx: 46,  ly: 205, px: 110, py: 205 },
+        { seq: "-.-.",  char: "C", x: 102, y: 242, lx: 82,  ly: 242, px: 110, py: 205 },
+
+        { seq: "-..",   char: "D", x: 145, y: 285, lx: 162, ly: 285, px: 150, py: 195 },
+        { seq: "-..-",  char: "X", x: 98,  y: 285, lx: 76,  ly: 285, px: 145, py: 285 },
+        { seq: "-...",  char: "B", x: 135, y: 330, lx: 152, ly: 330, px: 145, py: 285 },
+        { seq: "-....", char: "6", x: 95,  y: 330, lx: 75,  ly: 330, px: 135, py: 330, isNum: true }
+    ];
+
+    let currentSequence = "";
+    let track = null;
+    let isTransmitting = false;
+    let wpm = 8;
+    let audioCtx = null, oscillator = null, gainNode = null;
+
+    window.onload = () => {
+        drawPCBTree();
+        updateTreeUI();
+        loadHistory();
+    };
+        function drawPCBTree() {
+        const svg = document.getElementById("pcb-svg");
+       const SVG_NS = "http://www." + "w3.org" + "/2000/svg";
+
+
+        const startGroup = document.createElementNS(SVG_NS, "g");
+        startGroup.innerHTML = `<polygon points="172,14 188,14 180,27" fill="none" stroke="#d4af37" stroke-width="2"/>
+                                <line x1="180" y1="14" x2="180" y2="45" stroke="#d4af37" stroke-width="2.5"/>`;
+        svg.appendChild(startGroup);
+
+        PCB_NODES.forEach(node => {
+            const path = document.createElementNS(SVG_NS, "path");
+            const d = `M ${node.px} ${node.py} L ${node.px} ${node.y} L ${node.x} ${node.y}`;
+            path.setAttribute("d", d);
+            path.setAttribute("class", "pcb-line");
+            path.setAttribute("id", "line-" + node.seq);
+            svg.appendChild(path);
+        });
+
+        PCB_NODES.forEach(node => {
+            const g = document.createElementNS(SVG_NS, "g");
+            g.setAttribute("class", "pcb-node");
+            g.setAttribute("id", "node-" + node.seq);
+            g.onclick = () => previewCharMorse(node.char, node.seq);
+
+            const isDot = node.seq.endsWith(".");
+            if (isDot) {
+                const circle = document.createElementNS(SVG_NS, "circle");
+                circle.setAttribute("cx", node.x);
+                circle.setAttribute("cy", node.y);
+                circle.setAttribute("r", 6.5);
+                circle.setAttribute("class", "pcb-shape");
+                g.appendChild(circle);
+            } else {
+                const rect = document.createElementNS(SVG_NS, "rect");
+                rect.setAttribute("x", node.x - 9);
+                rect.setAttribute("y", node.y - 4.5);
+                rect.setAttribute("width", 18);
+                rect.setAttribute("height", 9);
+                rect.setAttribute("rx", 2);
+                rect.setAttribute("class", "pcb-shape");
+                g.appendChild(rect);
+            }
+
+            const text = document.createElementNS(SVG_NS, "text");
+            text.setAttribute("x", node.lx);
+            text.setAttribute("y", node.ly);
+            text.setAttribute("class", "pcb-text" + (node.isNum ? " num" : ""));
+            text.textContent = node.char;
+            g.appendChild(text);
+
+            svg.appendChild(g);
+        });
+
+        const bottomIcon = document.createElementNS(SVG_NS, "g");
+        bottomIcon.innerHTML = `<circle cx="135" cy="405" r="5" fill="#d4af37"/>
+                                <path d="M 125 397 A 12 12 0 0 0 125 413 M 145 397 A 12 12 0 0 1 145 413" fill="none" stroke="#d4af37" stroke-width="2.5" stroke-linecap="round"/>
+                                <path d="M 118 391 A 20 20 0 0 0 118 419 M 152 391 A 20 20 0 0 1 152 419" fill="none" stroke="#d4af37" stroke-width="2.5" stroke-linecap="round"/>`;
+        svg.appendChild(bottomIcon);
+    }
+
+
+    async function previewCharMorse(char, seq) {
+        if (isTransmitting) return;
+        currentSequence = seq;
+        updateTreeUI();
+
+        if (document.getElementById("flash-toggle").checked) await initTorch();
+        if (document.getElementById("sound-toggle").checked) initAudio();
+
+        isTransmitting = true;
+        const DOT = Math.round(1200 / wpm);
+        const DASH = DOT * 3;
+
+        for (let j = 0; j < seq.length; j++) {
+            setLight(true);
+            setSound(true);
+            await sleep(seq[j] === "." ? DOT : DASH);
+            setLight(false);
+            setSound(false);
+            if (j < seq.length - 1) await sleep(DOT);
+        }
+
+        isTransmitting = false;
+        setTimeout(() => {
+            if (!isTransmitting && currentSequence === seq) {
+                currentSequence = "";
+                updateTreeUI();
+            }
+        }, 1200);
+    }
+
+    function updateTreeUI() {
+        document.getElementById("morse-path").innerText = currentSequence || "Alku";
+        const currentMatch = currentSequence ? (MORSE_TO_CHAR[currentSequence] || "?") : "-";
+        document.getElementById("current-char").innerText = currentMatch;
+
+        document.querySelectorAll(".pcb-node").forEach(el => el.classList.remove("active", "visited"));
+        document.querySelectorAll(".pcb-line").forEach(el => el.classList.remove("active"));
+
+        let pathBuilder = "";
+        for (let i = 0; i < currentSequence.length; i++) {
+            pathBuilder += currentSequence[i];
+            const line = document.getElementById("line-" + pathBuilder);
+            const node = document.getElementById("node-" + pathBuilder);
+            if (line) line.classList.add("active");
+            if (node) {
+                node.classList.add(i === currentSequence.length - 1 ? "active" : "visited");
+            }
+        }
+    }
+
+    function inputSignal(symbol) {
+        currentSequence += symbol;
+        updateTreeUI();
+        if (document.getElementById("sound-toggle").checked) {
+            playBeep(symbol === "." ? 60 : 180);
+        }
+    }
+
+    function inputPause() {
+        if (currentSequence === "") {
+            inputSpace();
+            return;
+        }
+        const char = MORSE_TO_CHAR[currentSequence] || "?";
+        document.getElementById("received-text").value += char;
+        currentSequence = "";
+        updateTreeUI();
+    }
+
+    function inputSpace() {
+        const box = document.getElementById("received-text");
+        if (box.value.length > 0 && !box.value.endsWith(" ")) {
+            box.value += " ";
+        }
+    }
+
+    function clearCurrentInput() {
+        currentSequence = "";
+        updateTreeUI();
+    }
+
+    function initAudio() {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+    }
+
+    function setSound(state) {
+        if (!document.getElementById("sound-toggle").checked && state) return;
+        initAudio();
+        if (state) {
+            if (!oscillator) {
+                oscillator = audioCtx.createOscillator();
+                gainNode = audioCtx.createGain();
+                oscillator.type = 'sine';
+                oscillator.frequency.setValueAtTime(600, audioCtx.currentTime);
+                gainNode.gain.setValueAtTime(0.3, audioCtx.currentTime);
+                oscillator.connect(gainNode);
+                gainNode.connect(audioCtx.destination);
+                oscillator.start();
+            }
+        } else if (oscillator) {
+            oscillator.stop();
+            oscillator.disconnect();
+            oscillator = null;
+        }
+    }
+
+    function playBeep(ms) {
+        setSound(true);
+        setTimeout(() => setSound(false), ms);
+    }
+
+    async function initTorch() {
+        if (track) return true;
+        try {
+            const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+            track = stream.getVideoTracks()[0];
+            if (!track.getCapabilities().torch) {
+                document.getElementById("torch-status").innerText = "Taskulamppua ei tueta. Käytetään näytön välähdystä.";
+                track = null;
+                return false;
+            }
+            document.getElementById("torch-status").innerText = "Taskulamppu valmis.";
+            return true;
+        } catch (err) {
+            document.getElementById("torch-status").innerText = "Kameran lupa puuttuu tai ei HTTPS-yhteyttä. Näyttö välähtää.";
+            return false;
+        }
+    }
+
+    async function setLight(state) {
+        if (!document.getElementById("flash-toggle").checked && state) return;
+        document.getElementById("screen-flash").style.opacity = state ? "0.85" : "0";
+        if (!track && state) await initTorch();
+        if (track) {
+            try { await track.applyConstraints({ advanced: [{ torch: state }] }); } catch (e) {}
+        }
+    }
+
+    function updateWPM(val) {
+        wpm = parseInt(val);
+        document.getElementById("wpm-val").innerText = wpm + " WPM";
+    }
+
+    function manualSignalOn() {
+        document.getElementById("btn-manual-torch").classList.add("active");
+        setLight(true);
+        setSound(true);
+    }
+
+    function manualSignalOff() {
+        document.getElementById("btn-manual-torch").classList.remove("active");
+        setLight(false);
+        setSound(false);
+    }
+
+    const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+    async function sendAutoMorse() {
+        if (isTransmitting) return;
+        const text = document.getElementById("send-text").value.toUpperCase().trim();
+        if (!text) return;
+
+        if (document.getElementById("flash-toggle").checked) await initTorch();
+        if (document.getElementById("sound-toggle").checked) initAudio();
+        saveToHistory('Lähetetty', 'send-text');
+
+        isTransmitting = true;
+        const btn = document.getElementById("btn-send-auto");
+        btn.innerText = "Lähetetään...";
+        btn.disabled = true;
+
+        const DOT = Math.round(1200 / wpm);
+        const DASH = DOT * 3;
+
+        for (let i = 0; i < text.length; i++) {
+            const char = text[i];
+            if (char === " ") {
+                await sleep(DOT * 7);
+                continue;
+            }
+            const code = CHAR_TO_MORSE[char];
+            if (!code) continue;
+
+            currentSequence = code;
+            updateTreeUI();
+
+            for (let j = 0; j < code.length; j++) {
+                setLight(true);
+                setSound(true);
+                await sleep(code[j] === "." ? DOT : DASH);
+                setLight(false);
+                setSound(false);
+                if (j < code.length - 1) await sleep(DOT);
+            }
+            await sleep(DOT * 3);
+        }
+
+        currentSequence = "";
+        updateTreeUI();
+        isTransmitting = false;
+        btn.innerText = "Lähetä viesti";
+        btn.disabled = false;
+    }
+    function copyText(id) {
+        const el = document.getElementById(id);
+        el.select();
+        el.setSelectionRange(0, 99999);
+        navigator.clipboard.writeText(el.value);
+    }
+
+    function saveToHistory(type, id) {
+        const text = document.getElementById(id).value.trim();
+        if (!text) return;
+        const time = new Date().toLocaleTimeString('fi-FI', { hour: '2-digit', minute: '2-digit' });
+        const history = JSON.parse(localStorage.getItem("morse_history") || "[]");
+        history.push({ type, text, time });
+        localStorage.setItem("morse_history", JSON.stringify(history));
+        renderHistory();
+    }
+
+    function loadHistory() {
+        renderHistory();
+    }
+
+    function renderHistory() {
+        const list = document.getElementById("history-list");
+        const history = JSON.parse(localStorage.getItem("morse_history") || "[]");
+        list.innerHTML = "";
+        history.forEach(item => {
+            const div = document.createElement("div");
+            div.className = "history-item " + (item.type === "Lähetetty" ? "sent" : "");
+            div.innerHTML = `<div class="history-meta">${item.time} - ${item.type}</div><div>${item.text}</div>`;
+            list.appendChild(div);
+        });
+        list.scrollTop = list.scrollHeight;
+    }
+
+    function copyFullHistory() {
+        const history = JSON.parse(localStorage.getItem("morse_history") || "[]");
+        const fullText = history.map(h => `[${h.time}] ${h.type}: ${h.text}`).join("\n");
+        navigator.clipboard.writeText(fullText);
+        alert("Koko viestiketju kopioitu!");
+    }
+
+    function clearHistory() {
+        if (confirm("Tyhjennetäänkö koko viestiketju?")) {
+            localStorage.removeItem("morse_history");
+            renderHistory();
+        }
+    }
+</script>
+</body>
+</html>
+
